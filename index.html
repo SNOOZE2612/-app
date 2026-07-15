@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>インベーダー</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { margin: 0; background: #000; color: #fff; overflow: hidden; touch-action: none; }
+    canvas { display: block; margin: 0 auto; background: #111; max-width: 100%; }
+    #controls { display: flex; justify-content: space-around; padding: 20px 10px; background: #222; }
+    button { padding: 15px 30px; font-size: 20px; background: #444; color: #fff; border: none; border-radius: 8px; user-select: none; }
+    button:active { background: #666; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="320" height="400"></canvas>
+  <div id="controls">
+    <button id="leftBtn" onpointerdown="moveLeft=true" onpointerup="moveLeft=false" onpointerleave="moveLeft=false">◀</button>
+    <button id="fireBtn" onpointerdown="fire()">発射</button>
+    <button id="rightBtn" onpointerdown="moveRight=true" onpointerup="moveRight=false" onpointerleave="moveRight=false">▶</button>
+  </div>
+
+  <script>
+    // PWA用のService Worker登録
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ゲームの変数
+    let player = { x: 140, y: 360, width: 40, height: 20, speed: 4 };
+    let bullets = [];
+    let enemies = [];
+    let moveLeft = false;
+    let moveRight = false;
+    let score = 0;
+
+    // 敵の初期化
+    function initEnemies() {
+      enemies = [];
+      for(let row = 0; row < 4; row++) {
+        for(let col = 0; col < 6; col++) {
+          enemies.push({ x: 30 + col * 40, y: 30 + row * 30, width: 20, height: 20, alive: true });
+        }
+      }
+    }
+    initEnemies();
+
+    function fire() {
+      bullets.push({ x: player.x + player.width / 2 - 2, y: player.y, width: 4, height: 10, speed: 6 });
+    }
+
+    function update() {
+      // プレイヤーの移動
+      if (moveLeft && player.x > 0) player.x -= player.speed;
+      if (moveRight && player.x + player.width < canvas.width) player.x += player.speed;
+
+      // 弾の移動
+      bullets.forEach((b, index) => {
+        b.y -= b.speed;
+        if (b.y < 0) bullets.splice(index, 1);
+      });
+
+      // 当たり判定
+      bullets.forEach((b, bIndex) => {
+        enemies.forEach(e => {
+          if (e.alive && b.x < e.x + e.width && b.x + b.width > e.x && b.y < e.y + e.height && b.y + b.height > e.y) {
+            e.alive = false;
+            bullets.splice(bIndex, 1);
+            score += 10;
+          }
+        });
+      });
+
+      // 敵が全滅したら再配置
+      if (enemies.every(e => !e.alive)) initEnemies();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // プレイヤー
+      ctx.fillStyle = 'lime';
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+
+      // 弾
+      ctx.fillStyle = 'yellow';
+      bullets.forEach(b => ctx.fillRect(b.x, b.y, b.width, b.height));
+
+      // 敵
+      ctx.fillStyle = 'red';
+      enemies.forEach(e => {
+        if (e.alive) ctx.fillRect(e.x, e.y, e.width, e.height);
+      });
+
+      // スコア
+      ctx.fillStyle = 'white';
+      ctx.font = '16px Arial';
+      ctx.fillText('Score: ' + score, 10, 20);
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
